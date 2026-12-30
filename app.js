@@ -72,7 +72,7 @@ await Promise.all([document.fonts.load('80px "Fraunces Soft"', 'Aąčęėįšų�
 const state = {
   pos: { lat: data.points[1].lat, lng: data.points[1].lng }, spot: data.points[1].id,   // simulated until GPS answers
   gps: null, acc: 0, live: false, started: false,
-  heading: 0, target: 300, peek: 0, tilt: 30, tiltTarget: 30, compass: false,
+  heading: 0, target: 300, peek: 0, tilt: 27, tiltTarget: 27, compass: false,
   pinned: null, faced: null
 };
 
@@ -260,26 +260,20 @@ function frame(now) {
     state.faced = active;
     if (state.compass && best) navigator.vibrate?.(12);
   }
-  const lean = Math.max(state.tilt, 28) * RAD;
-  const swing = b => {
-    // Each board rolls around its axle so its lettering stays towards the viewer, even when it points
-    // straight ahead. It swaps to its other face, with slack, so text never reads upside down.
-    const s = Math.sin(b.rel * RAD);
-    if (b.side * s < -.12) b.side = -b.side;
-    const phi = Math.atan2(-b.side * Math.sin(lean), b.side * Math.cos(lean) * s);
-    b.phi += wrap((phi - b.phi) / RAD) * RAD * ease(calm ? 60 : 10);
-    b.roll.rotation.x = b.phi;
-  };
   const goal = target(active);
   if (goal) {
     if (vane.at === null) vane.at = goal.bearing;
     vane.at += wrap(goal.bearing - vane.at) * ease(7);
     vane.rel = wrap(vane.at - state.heading);
     vane.p = goal.p; vane.dist = goal.dist;
-    paint(vane, true); swing(vane);
+    paint(vane, true);
+    // Lies level like a compass needle, and turns over so its lettering reads left to right.
+    if (vane.side * Math.sin(vane.rel * RAD) < -.12) vane.side = -vane.side;
+    vane.phi += (-vane.side * Math.PI / 2 - vane.phi) * ease(calm ? 60 : 12);
+    vane.roll.rotation.x = vane.phi;
     vane.yaw.position.y = VY;
     vane.yaw.rotation.y = (90 - vane.at) * RAD;
-    vane.roll.scale.setScalar(1.12);
+    vane.roll.scale.setScalar(1.2);
   }
   for (const b of boards) {
     const on = b.p.id === active;
@@ -288,7 +282,6 @@ function frame(now) {
     b.y += (b.yTo - b.y) * ease(5);
     b.scale += (b.scaleTo - b.scale) * ease(5);
     b.mat.color.copy(b.base).lerp(b.hot, b.on);
-    swing(b);
     b.yaw.position.y = b.y;
     b.yaw.rotation.y = (90 - b.bearing) * RAD;
     b.roll.scale.setScalar(b.scale);
@@ -325,7 +318,7 @@ canvas.addEventListener('pointermove', e => {
   const dx = e.clientX - sx, dy = e.clientY - sy; sx = e.clientX; sy = e.clientY;
   moved += Math.abs(dx) + Math.abs(dy);
   if (state.compass) state.peek -= dx * .45;
-  else { state.target -= dx * .45; state.tiltTarget = clamp(state.tiltTarget + dy * .15, 28, 62); }
+  else { state.target -= dx * .45; state.tiltTarget = clamp(state.tiltTarget + dy * .15, 25, 52); }
 });
 const drop = e => {
   if (!dragging) return;
@@ -371,7 +364,7 @@ function onOrientation(e) {
   }
   state.compass = true;
   state.target = h + (data.declination || 0);       // magnetic north to true north
-  state.tiltTarget = 28 + 34 * Math.asin(clamp(cB * cG, 0, 1)) / (Math.PI / 2);   // flat phone looks from above
+  state.tiltTarget = 25 + 27 * Math.asin(clamp(cB * cG, 0, 1)) / (Math.PI / 2);   // flat phone looks from above
 }
 async function startCompass() {
   try {
