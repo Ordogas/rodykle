@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { createSky, sunAt, fetchWeather, FAKE_SUN, FAKE_WEATHER } from './sky.js?v=3';
 
 const $ = id => document.getElementById(id);
 const RAD = Math.PI / 180;
@@ -16,25 +17,27 @@ const T = {
     intro: 'Pasuk telefoną, ir kelrodis parodys tikras kryptis Palangoje.',
     go: 'Rodyk kelią', demo: 'Išbandyti be GPS', where: 'Kur stovi?', gps: 'Mano vieta (GPS)',
     ahead: 'Tiesiai prieš tave', right: d => `Suk į dešinę ${d}°`, left: d => `Suk į kairę ${d}°`,
-    here: 'Tu jau čia', walk: m => `${m} min. pėsčiomis`,
+    here: 'Tu jau čia', min: m => `${m} min.`, hrs: h => `${h} val.`,
+    wx: { clear: 'Giedra', cloud: 'Debesuota', rain: 'Lyja', snow: 'Sninga', fog: 'Rūkas', storm: 'Perkūnija' }, credit: 'Orai: Open-Meteo. Adresai: © OpenStreetMap',
     ice: n => n < 1 ? 'pusė porcijos ledų' : `${ICE[n]} ledai`,
     noGps: 'GPS neveikia. Pasirink, kur stovi.', noCompass: 'Kompaso nėra. Suk kelrodį pirštu.',
     far: km => `Iki Palangos ${km} km. Kol kas stovi Basanavičiaus gatvėje.`,
     wave: 'Pamojuok telefonu aštuoniuke, kad kompasas būtų tikslesnis.',
     drag: 'Suk kelrodį pirštu. Paliesk lentelę, kad ją pasirinktum.',
-    finding: 'Ieškau tavęs…', me: 'Tavo vieta', unpin: 'Atšaukti pasirinkimą', other: 'Switch to English'
+    finding: 'Ieškau tavęs…', me: 'Tavo vieta (apytiksliai)', demoAt: 'Bandomoji vieta', unpin: 'Atšaukti pasirinkimą', other: 'Switch to English'
   },
   en: {
     intro: 'Turn your phone and the signpost shows real directions around Palanga.',
     go: 'Show me the way', demo: 'Try without GPS', where: 'Where are you standing?', gps: 'My location (GPS)',
     ahead: 'Straight ahead', right: d => `Turn right ${d}°`, left: d => `Turn left ${d}°`,
-    here: 'You are here', walk: m => `${m} min walk`,
+    here: 'You are here', min: m => `${m} min walk`, hrs: h => `${h} h walk`,
+    wx: { clear: 'Clear', cloud: 'Cloudy', rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Thunderstorm' }, credit: 'Weather: Open-Meteo. Addresses: © OpenStreetMap',
     ice: n => n < 1 ? 'half an ice cream' : n === 1 ? 'one ice cream' : `${n} ice creams`,
     noGps: 'No GPS. Pick where you are standing.', noCompass: 'No compass here. Drag to turn the signpost.',
     far: km => `Palanga is ${km} km away. For now you are standing on Basanavičiaus Street.`,
     wave: 'Wave your phone in a figure 8 to sharpen the compass.',
     drag: 'Drag to turn the signpost. Tap a board to pick it.',
-    finding: 'Finding you…', me: 'Your location', unpin: 'Clear selection', other: 'Perjungti į lietuvių kalbą'
+    finding: 'Finding you…', me: 'Your location (approx.)', demoAt: 'Test location', unpin: 'Clear selection', other: 'Perjungti į lietuvių kalbą'
   }
 };
 let lang = params.get('lang') === 'en' ? 'en' : 'lt';
@@ -63,6 +66,7 @@ function measure(a, b) {
 }
 const metres = d => d < 1000 ? `${Math.max(5, Math.round(d / 10) * 10)} m`
   : `${(d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', lang === 'lt' ? ',' : '.')} km`;
+const walk = d => { const m = minutes(d); return d > 20000 ? '' : m < 90 ? t('min', m) : t('hrs', Math.round(m / 60)); };
 const minutes = d => Math.max(1, Math.round(d * 1.25 / 80));  // streets are ~25% longer than a straight line
 
 /* ---------- data: the hosting website supplies this ---------- */
@@ -73,18 +77,22 @@ const state = {
   pos: { lat: data.points[1].lat, lng: data.points[1].lng }, spot: data.points[1].id,   // simulated until GPS answers
   gps: null, acc: 0, live: false, started: false,
   heading: 0, target: 300, peek: 0, tilt: 27, tiltTarget: 27, compass: false,
-  pinned: null, faced: null
+  pinned: null, faced: null, address: ''
 };
 
-/* ---------- sky follows the sun over the place ---------- */
-function sky() {
-  const now = new Date(), day = (now - new Date(now.getFullYear(), 0, 0)) / 864e5;
-  const dec = -23.44 * Math.cos(2 * Math.PI * (day + 10) / 365) * RAD;
-  const hour = now.getUTCHours() + now.getUTCMinutes() / 60 + data.place.lng / 15;
-  const alt = Math.asin(Math.sin(data.place.lat * RAD) * Math.sin(dec) + Math.cos(data.place.lat * RAD) * Math.cos(dec) * Math.cos((hour - 12) * 15 * RAD)) / RAD;
-  const name = params.get('sky') || (alt > 9 ? 'day' : alt > -1 ? 'gold' : alt > -9 ? 'dusk' : 'night');
-  return { day: ['#0b66ff', '#7fd3ff', '#fff6e6', 2.5], gold: ['#ff5f8f', '#ffd36b', '#ffe6bd', 2.5], dusk: ['#5b2be0', '#ff7bb0', '#ffe0ea', 2.35], night: ['#2a12a8', '#d43bd0', '#f3eaff', 2.25] }[name];
+/* ---------- sky: real sun and live weather, in sky.js ---------- */
+const sky = createSky($('sky'), $('fall'), calm);
+let weather = null, weatherAt = null;
+function setSun() { sky.set(FAKE_SUN[params.get('sky')] || sunAt(state.pos.lat, state.pos.lng)); }
+async function setWeather() {
+  setSun();
+  if (weatherAt && Date.now() - weatherAt.time < 9e5 && measure(weatherAt, state.pos).dist < 5000) return;
+  weatherAt = { ...state.pos, time: Date.now() };
+  try { weather = FAKE_WEATHER[params.get('weather')] || await fetchWeather(state.pos); sky.set(weather); }
+  catch { weatherAt.time -= 8e5; }                            // no forecast: keep the plain sky, retry soon
+  bar();
 }
+setInterval(setWeather, 60000);
 
 /* ---------- scene ---------- */
 const canvas = $('scene');
@@ -113,14 +121,16 @@ const add = (geo, mat, y = 0, parent = post) => {
   parent.add(m); return m;
 };
 const R = 0.17, redMat = gloss('#e0112f');
-add(new THREE.CylinderGeometry(R, R, 40, 48), gloss('#fff3e2'), TOP + 0.62 - 20);
+add(new THREE.CylinderGeometry(R, R, 40, 48), gloss('#fff3e2'), TOP + GAP + .3 - 20);
 { // domed cap
   const p = [[0, .2], [.1, .2], [.19, .17], [.235, .1], [.24, .02], [.24, -.1], [.21, -.13], [0, -.13]].map(a => new THREE.Vector2(...a)).reverse();
-  add(new THREE.LatheGeometry(new THREE.SplineCurve(p).getPoints(40), 48), redMat, TOP + 0.68);
+  add(new THREE.LatheGeometry(new THREE.SplineCurve(p).getPoints(40), 48), redMat, TOP + GAP + .42);
 }
 
 /* ---------- boards ---------- */
-const L = 2.62, H = 0.56, TIP = 0.34, DEPTH = 0.05, TW = 1280, TH = Math.round(TW * H / (L - TIP * .45));
+// Nearest board is L long; the farthest stretches 30% more, the rest in between by distance.
+const L = 2.62, STRETCH = .3, H = 0.56, TIP = 0.34, DEPTH = 0.05, SIZE = 1.1, PPU = 519;
+const LMAX = L * (1 + STRETCH), faceW = LMAX - TIP * .45, TW = Math.round(faceW * PPU), TH = Math.round(H * PPU);
 function boardShape() {
   const pts = [[0, -H / 2], [L - TIP, -H / 2], [L, 0], [L - TIP, H / 2], [0, H / 2]], r = [.05, .1, .07, .1, .05];
   const s = new THREE.Shape();
@@ -134,26 +144,24 @@ function boardShape() {
 }
 const bodyGeo = new THREE.ExtrudeGeometry(boardShape(), { depth: DEPTH, bevelSize: .018, bevelThickness: .018, bevelSegments: 4, curveSegments: 10 });
 bodyGeo.translate(0, 0, -DEPTH / 2);
-const faceW = L - TIP * .45, faceGeo = new THREE.PlaneGeometry(faceW, H);
+const faceGeo = new THREE.PlaneGeometry(faceW, H);
 faceGeo.translate(faceW / 2, 0, 0);
 const clampGeo = new THREE.CylinderGeometry(R + .05, R + .05, .3, 48);
 const axleGeo = new THREE.CylinderGeometry(.075, .075, .18, 20).rotateZ(Math.PI / 2);
 
-function makeBoard(p, vane) {
+function makeBoard(p) {
   const yaw = new THREE.Group(), roll = new THREE.Group();
   post.add(yaw); yaw.add(roll);
   const mat = gloss(p.color);
-  if (vane) roll.position.x = -1.15;
-  else {
-    add(clampGeo, mat, 0, yaw);
-    add(axleGeo, mat, 0, yaw).position.x = R + .07;
-    roll.position.x = R + .13;
-  }
-  const body = add(bodyGeo, mat, 0, roll);
+  add(clampGeo, mat, 0, yaw);
+  add(axleGeo, mat, 0, yaw).position.x = R + .07;
+  roll.position.x = R + .13;
+  roll.scale.setScalar(SIZE);
+  const body = add(bodyGeo.clone(), mat, 0, roll);
   const sides = [1, -1].map(s => {
     const c = document.createElement('canvas'); c.width = TW; c.height = TH;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const m = new THREE.Mesh(faceGeo, new THREE.MeshLambertMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const m = new THREE.Mesh(faceGeo, new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.receiveShadow = true;
     const z = DEPTH / 2 + .0195;
     if (s < 0) { m.rotation.y = Math.PI; m.position.set(faceW, 0, -z); } else m.position.z = z;
@@ -161,19 +169,28 @@ function makeBoard(p, vane) {
     return { c, tex, s };
   });
   body.userData.board = p.id;
-  return { p, yaw, roll, body, mat, sides, base: new THREE.Color(p.color), hot: new THREE.Color('#e0112f'), side: 1, phi: 0, on: 0, y: 0, scale: 1, slot: 0, drawn: '', dist: 0, bearing: 0 };
+  return { p, yaw, roll, body, mat, sides,  y: 0, len: L, cutAt: L, slot: 0, drawn: '', dist: 0, bearing: 0 };
+}
+
+// Only the pointed end moves, so the arrow head and corners never distort.
+function stretch(b, len) {
+  if (Math.abs(len - b.cutAt) < .002) return;
+  const pos = b.body.geometry.attributes.position, d = len - b.cutAt, mid = L / 2;
+  for (let i = 0; i < pos.count; i++) if (pos.getX(i) > mid) pos.setX(i, pos.getX(i) + d);
+  pos.needsUpdate = true; b.body.geometry.computeBoundingSphere(); b.cutAt = len;
 }
 
 function paint(b, active) {
   const label = b.p.name[lang] || Object.values(b.p.name)[0];
-  const sub = b.dist < 25 ? t('here') : `${metres(b.dist)}  ·  ${t('walk', minutes(b.dist))}`;
-  const key = label + sub + active;
+  const sub = b.dist < 25 ? t('here') : [metres(b.dist), walk(b.dist)].filter(Boolean).join('  ·  ');
+  const gap = Math.round((LMAX - b.cutAt) * PPU);
+  const key = label + sub + active + gap;
   if (key === b.drawn) return;
   b.drawn = key;
   for (const { c, tex, s } of b.sides) {
     const g = c.getContext('2d'), icon = 150, pad = 62;
     // the reverse face runs from the tip to the pole, so its content starts after the point
-    const x0 = s > 0 ? pad : pad + 95, tx = x0 + icon + 44, room = TW - tx - (s > 0 ? 125 : 64);
+    const x0 = s > 0 ? pad : pad + 95 + gap, tx = x0 + icon + 44, room = TW - tx - (s > 0 ? 125 + gap : 64);
     g.clearRect(0, 0, TW, TH);
     g.fillStyle = active ? CREAM : RED;
     g.save(); g.translate(x0, (TH - icon) / 2); g.scale(icon / 24, icon / 24);
@@ -181,33 +198,35 @@ function paint(b, active) {
     let size = 128;
     do g.font = `${size}px "Fraunces Soft", Georgia, serif`; while (g.measureText(label).width > room && (size -= 3) > 50);
     g.textBaseline = 'alphabetic';
-    g.fillText(label, tx, TH * .53);
-    g.font = '700 62px Gabarito, system-ui, sans-serif';
-    g.fillText(sub, tx + 3, TH * .81);
+    g.fillText(label, tx, TH * .52);
+    g.font = '700 72px Gabarito, system-ui, sans-serif';
+    g.fillText(sub, tx + 3, TH * .83);
     tex.needsUpdate = true;
   }
 }
 
-// The big red arrow on top always points at the place you face or picked. Nothing stands in front of it.
-const VY = TOP + 1.12;
-add(new THREE.CylinderGeometry(.06, .06, .5, 20), redMat, VY - .2);
-const vane = makeBoard({ ...data.points[0], id: '', color: '#e0112f' }, true);
+// The red board on top is mounted like the rest, and points at the place you face or picked.
+const VY = TOP + GAP;
+const vane = makeBoard({ ...data.points[0], id: '', color: '#e0112f' });
 vane.at = null;
 
 let boards = [];
 function refresh() {                                 // position or language changed
   const all = data.points.map(p => ({ p, ...measure(state.pos, p) })).sort((a, b) => a.dist - b.dist).slice(0, N);
   const keep = new Set(all.map(a => a.p.id));
+  const far = all.at(-1).dist, near = all[0].dist;
   boards = boards.filter(b => keep.has(b.p.id) || (post.remove(b.yaw), false));
   all.forEach((a, i) => {
     let b = boards.find(b => b.p.id === a.p.id);
     const fresh = !b;
     if (fresh) boards.push(b = makeBoard(a.p));
     b.dist = a.dist; b.bearing = a.bearing; b.slot = i;
-    b.yTo = TOP - i * GAP; b.scaleTo = 1.1 - .2 * i / Math.max(1, N - 1);   // nearest on top, and biggest
-    if (fresh) { b.y = b.yTo; b.scale = b.scaleTo; }
-    paint(b, state.faced === b.p.id);
+    b.yTo = TOP - i * GAP;                                   // nearest on top
+    b.lenTo = L * (1 + STRETCH * (a.dist - near) / Math.max(1, far - near));
+    if (fresh) { b.y = b.yTo; stretch(b, b.len = b.lenTo); }
+    paint(b, false);
   });
+  if (state.started) { setWeather(); findAddress(); }
   $('list').replaceChildren(...all.map(a => { const li = document.createElement('li'); li.textContent = `${a.p.name[lang]}: ${metres(a.dist)}`; return li; }));
 }
 
@@ -216,6 +235,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer?.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer?.setSize(w, h, false);
+  sky.resize();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -224,10 +244,10 @@ addEventListener('resize', resize);
 function aimCamera() {
   const e = state.tilt * RAD, tan = Math.tan(camera.fov / 2 * RAD);
   const tall = innerHeight, below = state.started ? 135 : innerWidth < 800 && tall > 480 ? $('intro').offsetHeight : 0;
-  const high = (VY + .3) * Math.cos(e) + 1.7 * Math.sin(e), low = (TOP + .5) * Math.cos(e) + 1.7 * Math.sin(e);
+  const high = (VY + .5) * Math.cos(e) + 1.7 * Math.sin(e), low = (TOP + .5) * Math.cos(e) + 1.7 * Math.sin(e);
   const head = state.started ? 78 : 26, room = Math.max(tall * .3, tall - below - head);
   const span = (high + low) * (state.started ? 1 : .72);     // the intro may crop the lower boards
-  const need = Math.max(3.3 / camera.aspect, span / 2 * tall / room);
+  const need = Math.max(4.1 / camera.aspect, span / 2 * tall / room);
   const d = need / tan + 1.2, unit = 2 * need / tall;
   const slack = Math.max(0, room - span / unit) / 2;          // centre in the space above the card
   const shift = need - high - (head + slack) * unit;
@@ -264,28 +284,24 @@ function frame(now) {
   if (goal) {
     if (vane.at === null) vane.at = goal.bearing;
     vane.at += wrap(goal.bearing - vane.at) * ease(7);
-    vane.rel = wrap(vane.at - state.heading);
     vane.p = goal.p; vane.dist = goal.dist;
-    paint(vane, true);
-    // Lies level like a compass needle, and turns over so its lettering reads left to right.
-    if (vane.side * Math.sin(vane.rel * RAD) < -.12) vane.side = -vane.side;
-    vane.phi += (-vane.side * Math.PI / 2 - vane.phi) * ease(calm ? 60 : 12);
-    vane.roll.rotation.x = vane.phi;
+    vane.len += (goal.len - vane.len) * ease(7);
+    stretch(vane, vane.len); paint(vane, true);
     vane.yaw.position.y = VY;
     vane.yaw.rotation.y = (90 - vane.at) * RAD;
-    vane.roll.scale.setScalar(1.2);
   }
   for (const b of boards) {
-    const on = b.p.id === active;
-    paint(b, on);
-    b.on += ((on ? 1 : 0) - b.on) * ease(12);
     b.y += (b.yTo - b.y) * ease(5);
-    b.scale += (b.scaleTo - b.scale) * ease(5);
-    b.mat.color.copy(b.base).lerp(b.hot, b.on);
+    b.len += (b.lenTo - b.len) * ease(5);
+    stretch(b, b.len); paint(b, false);
     b.yaw.position.y = b.y;
     b.yaw.rotation.y = (90 - b.bearing) * RAD;
-    b.roll.scale.setScalar(b.scale);
   }
+  const light = sky.draw(state.heading, dt);
+  sun.color.setRGB(...light.color.map(v => v / 255), THREE.SRGBColorSpace);
+  sun.intensity = light.power; scene.environmentIntensity = light.ambient;
+  sun.position.x += (light.side * 9 - sun.position.x) * ease(4);      // shadows swing as you turn past the sun
+  for (const b of [vane, ...boards]) { b.mat.clearcoat = .45 + .55 * light.wet; b.mat.roughness = .62 - .3 * light.wet; }
   hud(active);
   aimCamera();
   renderer?.render(scene, camera);
@@ -305,7 +321,7 @@ function hud(id) {
   $('card').className = hit ? 'hit' : '';
   $('hint').textContent = here ? t('here') : hit ? t('ahead') : t(b.rel > 0 ? 'right' : 'left', deg);
   $('name').textContent = b.p.name[lang];
-  $('meta').textContent = here ? '' : [metres(b.dist), lang === 'lt' ? `${min} min.` : t('walk', min), ice <= 5 && t('ice', ice)].filter(Boolean).map(x => x.replaceAll(' ', '\u00a0')).join(' · ');
+  $('meta').textContent = here ? '' : [metres(b.dist), walk(b.dist), ice <= 5 && t('ice', ice)].filter(Boolean).map(x => x.replaceAll(' ', '\u00a0')).join(' · ');
   $('unpin').hidden = !state.pinned;
 }
 
@@ -402,18 +418,58 @@ function toast(text) {
   $('toast').textContent = queue.shift(); $('toast').className = 'on';
   toastTimer = setTimeout(() => { $('toast').className = ''; toastTimer = setTimeout(() => { toastTimer = null; toast(); }, 350); }, 4500);
 }
+const WX = {
+  clear: '<circle cx="12" cy="12" r="6.500"/><path d="M12 0v3.500M12 20.500V24M0 12h3.500M20.500 12H24M3.500 3.500 6 6M18 18l2.500 2.500M20.500 3.500 18 6M6 18l-2.500 2.500" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/>',
+  night: '<path d="M10 2a10 10 0 1 0 12 12A8.500 8.500 0 0 1 10 2z"/>',
+  cloud: '<path d="M7 20a5.500 5.500 0 0 1-.5-11 7 7 0 0 1 13.300 2A4.600 4.600 0 0 1 19 20z"/>',
+  fall: '<path d="M7 15a5 5 0 0 1-.5-10A6.500 6.500 0 0 1 19 7a4 4 0 0 1-.5 8z"/>',
+  fog: '<path d="M3 6h18M1 12h18M5 18h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'
+};
+WX.rain = WX.fall + '<path d="M8 18l-1.500 4M13 18l-1.500 4M18 18l-1.500 4" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>';
+WX.snow = WX.fall + '<circle cx="7" cy="20" r="1.700"/><circle cx="12.500" cy="21.500" r="1.700"/><circle cx="18" cy="20" r="1.700"/>';
+WX.storm = WX.fall + '<path d="M13 13.500 8.500 20H12l-1 4 5.500-6.500H13z"/>';
+
 function bar() {
   $('dot').className = state.live && state.gps ? 'live' : '';
-  $('spotText').textContent = state.live ? (state.gps ? `${t('me')} ±${Math.round(state.acc)} m` : t('finding'))
-    : data.points.find(p => p.id === state.spot).name[lang];
+  $('spotTop').textContent = state.live ? (state.gps ? t('me') : t('finding')) : t('demoAt');
+  $('spotText').textContent = state.address || (state.live ? (state.gps ? `±${Math.round(state.acc)} m` : '') : data.points.find(p => p.id === state.spot).name[lang]);
+  $('wx').hidden = !weather;
+  if (weather) {
+    $('wxIcon').innerHTML = WX[weather.kind === 'clear' && sky.goal.alt < -1 ? 'night' : weather.kind];
+    $('wxTemp').textContent = `${Math.round(weather.temp)}°`.replace('-', '\u2212');
+    $('wx').ariaLabel = `${t('wx')[weather.kind]}, ${Math.round(weather.temp)}°`;
+  }
 }
+
+/* Approximate street address, OpenStreetMap Nominatim. Its public server allows one request a second
+   for the whole site, so ask only after a real move and remember answers. For a busy launch, put your
+   own geocoder's address in points.json as "geocoder". */
+const known = new Map();
+let asked = null, askTimer = null;
+function findAddress(force) {
+  if (params.get('address') === 'off') return;
+  if (!force && asked && measure(asked, state.pos).dist < 60) return;
+  if (asked && measure(asked, state.pos).dist >= 60) state.address = '';
+  clearTimeout(askTimer);
+  askTimer = setTimeout(async () => {
+    const pos = asked = { ...state.pos }, id = `${lang} ${pos.lat.toFixed(4)} ${pos.lng.toFixed(4)}`;
+    if (!known.has(id)) try {
+      const r = await fetch(`${data.geocoder || 'https://nominatim.openstreetmap.org/reverse'}?format=jsonv2&zoom=18&lat=${pos.lat.toFixed(5)}&lon=${pos.lng.toFixed(5)}&accept-language=${lang}`);
+      const a = (await r.json()).address || {}, city = a.city || a.town || a.village || '';
+      const street = [a.road || a.pedestrian || a.footway || a.suburb, a.house_number].filter(Boolean).join(' ');
+      known.set(id, measure(pos, data.place).dist > 20000 ? [street, city].filter(Boolean).join(', ') : street || city);
+    } catch { asked = null; return; }
+    if (measure(pos, state.pos).dist < 60) { state.address = known.get(id); bar(); }
+  }, 1200);
+}
+
 function words() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
   $('lang').textContent = lang === 'lt' ? 'EN' : 'LT'; $('lang').ariaLabel = t('other');
   $('lang0').textContent = lang === 'lt' ? 'English' : 'Lietuviškai';
   $('unpin').ariaLabel = t('unpin');
-  bar(); refresh(); if (!$('sheet').hidden) openSheet();
+  bar(); refresh(); if (state.started) findAddress(true); if (!$('sheet').hidden) openSheet();
 }
 $('lang').onclick = $('lang0').onclick = () => { lang = lang === 'lt' ? 'en' : 'lt'; words(); };
 
@@ -434,6 +490,7 @@ $('spot').onclick = () => $('sheet').hidden ? openSheet() : closeSheet();
 
 function begin() {
   state.started = true; state.target = wrap(state.target);
+  setWeather(); findAddress(true);
   $('intro').hidden = true; $('bar').hidden = false; $('card').hidden = false; bar();
   const lock = () => document.visibilityState === 'visible' && navigator.wakeLock?.request('screen').catch(() => {});
   lock(); document.addEventListener('visibilitychange', lock);
@@ -450,13 +507,9 @@ $('demo').onclick = () => { state.target = 250; begin(); toast(t('drag')); };
 
 /* ---------- go ---------- */
 if (renderer) {
-  const [top, bottom, light, power] = sky();
-  document.body.style.setProperty('--top', top); document.body.style.setProperty('--bot', bottom);
-  document.querySelector('meta[name=theme-color]').content = top;
-  sun.color.set(light); sun.intensity = power;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   scene.environmentIntensity = .42;
 }
-words(); resize(); requestAnimationFrame(frame);
+words(); resize(); setWeather(); requestAnimationFrame(frame);

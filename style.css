@@ -15,14 +15,22 @@ button:focus-visible{outline:4px solid var(--lemon);outline-offset:3px}
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
 #scene:active{cursor:grabbing}
 
-#bar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+#sky,#fall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#credit{margin-top:16px;font-size:14px}#credit a{color:inherit}
+#bar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;gap:8px;pointer-events:none}
 #bar button{pointer-events:auto;background:var(--cream);padding:0 18px;font-weight:700}
 #spot{display:flex;align-items:center;gap:10px}
-#spotText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar #spot{padding:0 16px 0 14px;gap:9px}
+#spot{margin-right:auto;min-height:56px;text-align:left}
+#spot span{overflow:hidden}#spot small,#spot b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+#spot small{font-size:13px;font-weight:600}#spot b{font-size:16px;font-weight:800}
+#bar #lang{flex:none;padding:0;width:56px}
+#wx{flex:none;display:flex;align-items:center;gap:6px;height:56px;padding:0 14px;border-radius:99px;background:var(--red);color:var(--cream);font-weight:800;font-size:18px}
+#wx svg{width:24px;height:24px}
 #dot{flex:none;width:12px;height:12px;border-radius:50%;background:#ff9d2e}
 #dot.live{background:#1fb75a}
 
-#toast{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translate(-50%,-14px);width:max-content;max-width:min(88vw,380px);padding:12px 20px;border-radius:22px;background:var(--ink);color:var(--cream);text-align:center;opacity:0;pointer-events:none;transition:.3s}
+#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));transform:translate(-50%,-14px);width:max-content;max-width:min(88vw,380px);padding:12px 20px;border-radius:22px;background:var(--ink);color:var(--cream);text-align:center;opacity:0;pointer-events:none;transition:.3s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
 #card{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:520px;margin:auto;display:flex;align-items:center;gap:16px;padding:16px;border-radius:30px;background:var(--cream)}
