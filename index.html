@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<title>Rodyklė Palanga</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="3D kelrodis, kuris sukasi kartu su tavo telefonu ir rodo tikras kryptis Palangoje.">
+<meta name="theme-color" content="#1c7cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23e0142f' d='M3 9h18l8 7-8 7H3z'/></svg>">
+<link rel="preload" href="fonts/fraunces-soft-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header id="bar" hidden>
+  <button id="spot" aria-expanded="false" aria-controls="sheet"><i id="dot"></i><span id="spotText"></span></button>
+  <button id="lang" aria-label="Switch to English">EN</button>
+</header>
+
+<p id="toast" role="status"></p>
+
+<section id="card" hidden>
+  <div id="turn"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 42 27H31v16H17V27H6z"/></svg></div>
+  <div class="txt">
+    <p id="hint"></p>
+    <h2 id="name"></h2>
+    <p id="meta"></p>
+  </div>
+  <button id="unpin" hidden>&times;</button>
+</section>
+
+<section id="intro">
+  <h1>Rodyklė</h1>
+  <p data-t="intro"></p>
+  <button id="go" class="main" data-t="go"></button>
+  <button id="demo" class="alt" data-t="demo"></button>
+  <button id="lang0" class="link">English</button>
+</section>
+
+<section id="sheet" hidden>
+  <h2 data-t="where"></h2>
+  <div id="spots"></div>
+</section>
+
+<ul id="list" class="sr"></ul>
+<script type="module" src="app.js"></script>
+</body>
+</html>
