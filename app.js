@@ -18,26 +18,34 @@ const T = {
     go: 'Rodyk kelią', demo: 'Išbandyti be GPS', where: 'Kur stovi?', gps: 'Mano vieta (GPS)',
     ahead: 'Tiesiai prieš tave', right: d => `Suk į dešinę ${d}°`, left: d => `Suk į kairę ${d}°`,
     here: 'Tu jau čia', min: m => `${m} min.`, hrs: h => `${h} val.`,
-    wx: { clear: 'Giedra', cloud: 'Debesuota', rain: 'Lyja', snow: 'Sninga', fog: 'Rūkas', storm: 'Perkūnija' }, credit: 'Orai: Open-Meteo. Adresai: © OpenStreetMap',
+    wx: { clear: 'Giedra', cloud: 'Debesuota', rain: 'Lyja', snow: 'Sninga', fog: 'Rūkas', storm: 'Perkūnija' },
     ice: n => n < 1 ? 'pusė porcijos ledų' : `${ICE[n]} ledai`,
     noGps: 'GPS neveikia. Pasirink, kur stovi.', noCompass: 'Kompaso nėra. Suk kelrodį pirštu.',
     far: km => `Iki Palangos ${km} km. Kol kas stovi Basanavičiaus gatvėje.`,
     wave: 'Pamojuok telefonu aštuoniuke, kad kompasas būtų tikslesnis.',
     drag: 'Suk kelrodį pirštu. Paliesk lentelę, kad ją pasirinktum.',
-    finding: 'Ieškau tavęs…', me: 'Tavo vieta (apytiksliai)', demoAt: 'Bandomoji vieta', unpin: 'Atšaukti pasirinkimą', other: 'Switch to English'
+    finding: 'Ieškau tavęs…', me: 'Tavo vieta (apytiksliai)', demoAt: 'Bandomoji vieta', unpin: 'Atšaukti pasirinkimą', other: 'Switch to English',
+    infoTitle: 'Apie duomenis', close: 'Aišku', infoWx: 'Orai', infoWxText: 'Dangus rodo tikrą orą ir saulės aukštį. Duomenys:',
+    infoAdr: 'Adresas', infoAdrText: 'Apytikslis, pagal artimiausią pastatą ar gatvę. Duomenys:',
+    infoPos: 'Tavo vieta', infoPosText: 'Kryptys skaičiuojamos tavo telefone. Adresui rasti vieta siunčiama „OpenStreetMap“, o orams – suapvalinta iki maždaug 1 km. Mes jos nesaugome.',
+    infoCmp: 'Kompasas', infoCmpText: 'Jei rodo ne ten, pamojuok telefonu aštuoniuke ir atsitrauk nuo metalo ar magnetinio dėklo.'
   },
   en: {
     intro: 'Turn your phone and the signpost shows real directions around Palanga.',
     go: 'Show me the way', demo: 'Try without GPS', where: 'Where are you standing?', gps: 'My location (GPS)',
     ahead: 'Straight ahead', right: d => `Turn right ${d}°`, left: d => `Turn left ${d}°`,
     here: 'You are here', min: m => `${m} min walk`, hrs: h => `${h} h walk`,
-    wx: { clear: 'Clear', cloud: 'Cloudy', rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Thunderstorm' }, credit: 'Weather: Open-Meteo. Addresses: © OpenStreetMap',
+    wx: { clear: 'Clear', cloud: 'Cloudy', rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Thunderstorm' },
     ice: n => n < 1 ? 'half an ice cream' : n === 1 ? 'one ice cream' : `${n} ice creams`,
     noGps: 'No GPS. Pick where you are standing.', noCompass: 'No compass here. Drag to turn the signpost.',
     far: km => `Palanga is ${km} km away. For now you are standing on Basanavičiaus Street.`,
     wave: 'Wave your phone in a figure 8 to sharpen the compass.',
     drag: 'Drag to turn the signpost. Tap a board to pick it.',
-    finding: 'Finding you…', me: 'Your location (approx.)', demoAt: 'Test location', unpin: 'Clear selection', other: 'Perjungti į lietuvių kalbą'
+    finding: 'Finding you…', me: 'Your location (approx.)', demoAt: 'Test location', unpin: 'Clear selection', other: 'Perjungti į lietuvių kalbą',
+    infoTitle: 'About the data', close: 'Got it', infoWx: 'Weather', infoWxText: 'The sky shows the real weather and sun height. Data:',
+    infoAdr: 'Address', infoAdrText: 'Approximate, from the nearest building or street. Data:',
+    infoPos: 'Your location', infoPosText: 'Directions are worked out on your phone. Your position goes to OpenStreetMap to find the address, and to the weather service rounded to about 1 km. We do not store it.',
+    infoCmp: 'Compass', infoCmpText: 'If it points the wrong way, wave your phone in a figure 8 and step away from metal or a magnetic case.'
   }
 };
 let lang = params.get('lang') === 'en' ? 'en' : 'lt';
@@ -328,7 +336,7 @@ function hud(id) {
 /* ---------- touch: drag to turn, tap to pick ---------- */
 let dragging = false, sx, sy, moved;
 const ray = new THREE.Raycaster();
-canvas.addEventListener('pointerdown', e => { dragging = true; moved = 0; sx = e.clientX; sy = e.clientY; canvas.setPointerCapture(e.pointerId); closeSheet(); });
+canvas.addEventListener('pointerdown', e => { dragging = true; moved = 0; sx = e.clientX; sy = e.clientY; canvas.setPointerCapture(e.pointerId); closeSheet(); closeInfo(); });
 canvas.addEventListener('pointermove', e => {
   if (!dragging) return;
   const dx = e.clientX - sx, dy = e.clientY - sy; sx = e.clientX; sy = e.clientY;
@@ -350,7 +358,7 @@ $('unpin').onclick = () => { state.pinned = null; };
 addEventListener('keydown', e => {
   const k = { ArrowLeft: -10, ArrowRight: 10 }[e.key];
   if (k) state[state.compass ? 'peek' : 'target'] += k;
-  if (e.key === 'Escape') { closeSheet(); state.pinned = null; }
+  if (e.key === 'Escape') { closeSheet(); closeInfo(); state.pinned = null; }
 });
 
 /* ---------- compass ----------
@@ -468,12 +476,17 @@ function words() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
   $('lang').textContent = lang === 'lt' ? 'EN' : 'LT'; $('lang').ariaLabel = t('other');
   $('lang0').textContent = lang === 'lt' ? 'English' : 'Lietuviškai';
-  $('unpin').ariaLabel = t('unpin');
+  $('unpin').ariaLabel = t('unpin'); $('infoBtn').ariaLabel = t('infoTitle');
   bar(); refresh(); if (state.started) findAddress(true); if (!$('sheet').hidden) openSheet();
 }
 $('lang').onclick = $('lang0').onclick = () => { lang = lang === 'lt' ? 'en' : 'lt'; words(); };
 
+function closeInfo() { $('info').hidden = true; $('infoBtn').ariaExpanded = false; }
+$('infoBtn').onclick = () => { const open = $('info').hidden; closeSheet(); $('info').hidden = !open; $('infoBtn').ariaExpanded = open; };
+$('infoClose').onclick = closeInfo;
+
 function openSheet() {
+  closeInfo();
   const mk = (label, on, fn) => { const b = document.createElement('button'); b.textContent = label; b.ariaPressed = on; b.onclick = () => { closeSheet(); fn(); }; return b; };
   $('spots').replaceChildren(
     mk(t('gps'), state.live, async () => {
@@ -491,7 +504,7 @@ $('spot').onclick = () => $('sheet').hidden ? openSheet() : closeSheet();
 function begin() {
   state.started = true; state.target = wrap(state.target);
   setWeather(); findAddress(true);
-  $('intro').hidden = true; $('bar').hidden = false; $('card').hidden = false; bar();
+  $('intro').hidden = true; $('bar').hidden = false; $('infoBtn').hidden = false; $('card').hidden = false; bar();
   const lock = () => document.visibilityState === 'visible' && navigator.wakeLock?.request('screen').catch(() => {});
   lock(); document.addEventListener('visibilitychange', lock);
 }

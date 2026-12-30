@@ -16,7 +16,6 @@ button:focus-visible{outline:4px solid var(--lemon);outline-offset:3px}
 #scene:active{cursor:grabbing}
 
 #sky,#fall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#credit{margin-top:16px;font-size:14px}#credit a{color:inherit}
 #bar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;display:flex;gap:8px;pointer-events:none}
 #bar button{pointer-events:auto;background:var(--cream);padding:0 18px;font-weight:700}
 #spot{display:flex;align-items:center;gap:10px}
@@ -52,8 +51,17 @@ button:focus-visible{outline:4px solid var(--lemon);outline-offset:3px}
 .link{background:none;color:inherit;text-decoration:underline;text-underline-offset:4px;padding:0 20px}
 .link:focus-visible{outline-color:var(--cream)}
 
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;padding:26px 20px calc(24px + env(safe-area-inset-bottom));background:var(--pink);border-radius:36px 36px 0 0}
-#sheet h2{font-size:32px;margin-bottom:16px}
+#infoBtn{position:fixed;top:calc(76px + env(safe-area-inset-top));right:14px;width:56px;height:48px;min-height:0;display:grid;place-items:center;background:none;padding:0}
+#infoBtn::before{content:"";grid-area:1/1;width:40px;height:40px;border-radius:50%;background:var(--cream)}
+#infoBtn svg{grid-area:1/1;width:20px;height:20px;fill:var(--ink);position:relative}
+#info{background:var(--lemon)}
+#info h3{font-size:17px;font-weight:800;margin:14px 0 2px}
+#info p{max-width:46ch}
+#info a{color:inherit;font-weight:800;padding:6px 0}
+#info .main{background:var(--red);color:var(--cream);width:100%;margin-top:20px;font-weight:800}
+.panel{position:fixed;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;padding:26px 20px calc(24px + env(safe-area-inset-bottom));border-radius:36px 36px 0 0}
+#sheet{background:var(--pink)}
+.panel h2{font-size:32px;margin-bottom:16px}
 #spots{display:grid;gap:8px;max-width:520px}
 #spots button{background:var(--cream);text-align:left;padding:10px 20px;font-weight:700}
 #spots button[aria-pressed=true]{background:var(--red);color:var(--cream)}
@@ -61,7 +69,7 @@ button:focus-visible{outline:4px solid var(--lemon);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (min-width:800px){
   #intro{left:32px;right:auto;bottom:32px;width:400px;border-radius:36px;padding:32px}
-  #sheet{left:32px;right:auto;bottom:32px;width:420px;border-radius:36px}
+  .panel{left:32px;right:auto;bottom:32px;width:420px;border-radius:36px}
 }
 @media (max-height:480px){
   #intro,#card{left:14px;right:auto;width:340px;margin:0}
