@@ -21,7 +21,8 @@ const T = {
     wx: { clear: 'Giedra', cloud: 'Debesuota', rain: 'Lyja', snow: 'Sninga', fog: 'Rūkas', storm: 'Perkūnija' },
     ice: n => n < 1 ? 'pusė porcijos ledų' : `${ICE[n]} ledai`,
     noGps: 'GPS neveikia. Pasirink, kur stovi.', noCompass: 'Kompaso nėra. Suk kelrodį pirštu.',
-    far: km => `Iki Palangos ${km} km. Kol kas stovi Basanavičiaus gatvėje.`,
+    far: (km, at) => `Iki Palangos ${km} km. Kol kas rodau taip, lyg stovėtum čia: ${at}.`,
+    saved: 'Asmeninis taškas išsaugotas tik šiame telefone.', forgot: 'Asmeninis taškas pašalintas.', home: 'Namai',
     wave: 'Pamojuok telefonu aštuoniuke, kad kompasas būtų tikslesnis.',
     drag: 'Suk kelrodį pirštu. Paliesk lentelę, kad ją pasirinktum.',
     finding: 'Ieškau tavęs…', me: 'Tavo vieta (apytiksliai)', demoAt: 'Bandomoji vieta', unpin: 'Atšaukti pasirinkimą', other: 'Switch to English',
@@ -38,7 +39,8 @@ const T = {
     wx: { clear: 'Clear', cloud: 'Cloudy', rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Thunderstorm' },
     ice: n => n < 1 ? 'half an ice cream' : n === 1 ? 'one ice cream' : `${n} ice creams`,
     noGps: 'No GPS. Pick where you are standing.', noCompass: 'No compass here. Drag to turn the signpost.',
-    far: km => `Palanga is ${km} km away. For now you are standing on Basanavičiaus Street.`,
+    far: (km, at) => `Palanga is ${km} km away. For now it shows the view from ${at}.`,
+    saved: 'Private pin saved on this phone only.', forgot: 'Private pin removed.', home: 'Home',
     wave: 'Wave your phone in a figure 8 to sharpen the compass.',
     drag: 'Drag to turn the signpost. Tap a board to pick it.',
     finding: 'Finding you…', me: 'Your location (approx.)', demoAt: 'Test location', unpin: 'Clear selection', other: 'Perjungti į lietuvių kalbą',
@@ -63,6 +65,10 @@ const ICONS = {
   drop: 'M12 1c5 6 8 9.500 8 14a8 8 0 0 1-16 0c0-4.500 3-8 8-14z',
   hill: 'M10.800 1h2.400v2.500h2.300v2.300h-2.300V9c5 1 8 7 10 13H.8c2-6 5-12 10-13V5.800H8.500V3.500h2.300z',
   bus: 'M5 2h14a3 3 0 0 1 3 3v14h-2v3h-4v-3H8v3H4v-3H2V5a3 3 0 0 1 3-3zM5 6v6h14V6zM5 14.500V17h3v-2.500zM16 14.500V17h3v-2.500z',
+  cart: 'M0 2h4.200l1 3H23l-2.600 10H7.200L3 4.500H0zM9 17.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM18 17.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z',
+  fruit: 'M12 7c5-3 10 0 10 6 0 5-4 10-7 10-1.200 0-2-.6-3-.6s-1.800.6-3 .6c-3 0-7-5-7-10 0-6 5-9 10-6zM11.500 5.500C11.500 2.500 14 .5 17.500.5c0 3-2.500 5-6 5z',
+  note: 'M8 3l14-3v16a4 4 0 1 1-3-3.900V6L11 7.800V19a4 4 0 1 1-3-3.900z',
+  pot: 'M10 1h4v3h7v3H3V4h7zM4 8.500h16V19a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM0 10h3v4H0zM21 10h3v4h-3z',
   dot: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'
 };
 
@@ -79,10 +85,27 @@ const minutes = d => Math.max(1, Math.round(d * 1.25 / 80));  // streets are ~25
 
 /* ---------- data: the hosting website supplies this ---------- */
 const data = await (await fetch(params.get('points') || 'points.json')).json();
+
+/* A private pin (home, say) must never sit in points.json, which everyone can read. Open the site once
+   with #pin=LAT,LNG and it is kept in this browser only. #pin=off forgets it. */
+let pinNews = '';
+{
+  const m = location.hash.match(/^#pin=(off|(-?[\d.]+),(-?[\d.]+))$/);
+  try {
+    if (m) {
+      history.replaceState(null, '', location.pathname + location.search);
+      if (m[1] === 'off') { localStorage.removeItem('rodykle-pin'); pinNews = 'forgot'; }
+      else if (Math.abs(m[2]) <= 90 && Math.abs(m[3]) <= 180) { localStorage.setItem('rodykle-pin', JSON.stringify([+m[2], +m[3]])); pinNews = 'saved'; }
+    }
+    const pin = JSON.parse(localStorage.getItem('rodykle-pin'));
+    if (pin) data.points.push({ id: 'private', icon: 'house', color: '#ffb9dc', lat: pin[0], lng: pin[1], name: { lt: T.lt.home, en: T.en.home } });
+  } catch { /* storage blocked: public pins only */ }
+}
+const start = data.points.find(p => p.id === data.start) || data.points[0];
 await Promise.all([document.fonts.load('80px "Fraunces Soft"', 'Aąčęėįšųūž'), document.fonts.load('700 40px Gabarito', 'Aąčęėįšųūž0')]).catch(() => {});
 
 const state = {
-  pos: { lat: data.points[1].lat, lng: data.points[1].lng }, spot: data.points[1].id,   // simulated until GPS answers
+  pos: { lat: start.lat, lng: start.lng }, spot: start.id,   // simulated until GPS answers
   gps: null, acc: 0, live: false, started: false,
   heading: 0, target: 300, peek: 0, tilt: 27, tiltTarget: 27, compass: false,
   pinned: null, faced: null, address: ''
@@ -514,7 +537,7 @@ $('go').onclick = async () => {
   begin();
   compass.then(ok => toast(t(ok ? 'wave' : 'noCompass')));
   if (!await gps) { state.live = false; toast(t('noGps')); bar(); }
-  else if (!state.live) toast(t('far', Math.round(measure(state.gps, data.place).dist / 1000)));
+  else if (!state.live) toast(t('far', Math.round(measure(state.gps, data.place).dist / 1000), data.points.find(p => p.id === state.spot).name[lang]));
 };
 $('demo').onclick = () => { state.target = 250; begin(); toast(t('drag')); };
 
@@ -525,4 +548,5 @@ if (renderer) {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   scene.environmentIntensity = .42;
 }
-words(); resize(); setWeather(); requestAnimationFrame(frame);
+words(); resize(); setWeather();
+if (pinNews) toast(t(pinNews)); requestAnimationFrame(frame);

@@ -3,10 +3,12 @@
 A 3D signpost for mobile web. It turns with the phone and points at real places using GPS and compass.
 
 - `points.json`: the places. Copy the format for another town; the nearest 10 are shown. `declination` is the local gap between magnetic and true north, in degrees.
+- `points.json` holds the test pins; `points-sights.json` the ten sights (`?points=points-sights.json`). `start` is where the no-GPS mode begins.
+- Private pin: open the site once with `#pin=LAT,LNG` and it stays in that browser only; `#pin=off` removes it. Never put a home address in `points.json`.
 - `?points=URL` loads another list (that server must allow CORS), `?lang=en` starts in English.
 - Sky (`sky.js`): the real sun position plus live weather. Test it with `?sky=day|gold|dusk|night` and `?weather=clear|cloud|rain|snow|fog|storm`.
 - Board length: the nearest place gets the base length, the farthest is 30% longer (`STRETCH` in `app.js`).
-- Icons: `pier cone wave house church fork face drop hill bus dot`.
+- Icons: `pier cone wave house church fork face drop hill bus cart fruit note pot dot`.
 
 GPS and compass need HTTPS. No build step: `python3 -m http.server` runs it locally, with the no-GPS mode.
 

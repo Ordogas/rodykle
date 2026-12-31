@@ -1,16 +1,14 @@
 {
   "place": { "lt": "Palanga", "en": "Palanga", "lat": 55.9175, "lng": 21.061 },
   "declination": 8.5,
+  "start": "silelis",
   "points": [
-    { "id": "tiltas",    "icon": "pier",   "color": "#8fdcff", "lat": 55.9200277, "lng": 21.0483115, "name": { "lt": "Jūros tiltas",       "en": "The Pier" } },
-    { "id": "basanke",   "icon": "cone",   "color": "#ffb9dc", "lat": 55.9185485, "lng": 21.0581871, "name": { "lt": "Basanavičiaus g.",   "en": "Basanavičiaus St." } },
-    { "id": "jurate",    "icon": "wave",   "color": "#c5f27a", "lat": 55.9194429, "lng": 21.052152,  "name": { "lt": "Jūratė ir Kastytis", "en": "Jūratė & Kastytis" } },
-    { "id": "kurhauzas", "icon": "house",  "color": "#ffe45c", "lat": 55.9159587, "lng": 21.0646736, "name": { "lt": "Kurhauzas",          "en": "Kurhaus" } },
-    { "id": "baznycia",  "icon": "church", "color": "#d9c2ff", "lat": 55.9176731, "lng": 21.0656521, "name": { "lt": "Bažnyčia",           "en": "Church" } },
-    { "id": "silelis",   "icon": "fork",   "color": "#ffc48a", "lat": 55.9141447, "lng": 21.0629964, "name": { "lt": "Vila Šilelis",       "en": "Vila Šilelis" } },
-    { "id": "moncys",    "icon": "face",   "color": "#9ff0cf", "lat": 55.9139042, "lng": 21.0591175, "name": { "lt": "Mončio muziejus",    "en": "Mončys Museum" } },
-    { "id": "gintaras",  "icon": "drop",   "color": "#ffd23f", "lat": 55.9068754, "lng": 21.0560596, "name": { "lt": "Gintaro muziejus",   "en": "Amber Museum" } },
-    { "id": "birute",    "icon": "hill",   "color": "#a9ec8e", "lat": 55.9056803, "lng": 21.0530002, "name": { "lt": "Birutės kalnas",     "en": "Birutė Hill" } },
-    { "id": "stotis",    "icon": "bus",    "color": "#ffaec0", "lat": 55.9135811, "lng": 21.0785707, "name": { "lt": "Autobusų stotis",    "en": "Bus Station" } }
+    { "id": "silelis", "icon": "fork",  "color": "#ffc48a", "lat": 55.91431847630894,  "lng": 21.063005724794213, "name": { "lt": "Vila Šilelis",     "en": "Vila Šilelis" } },
+    { "id": "sale",    "icon": "note",  "color": "#d9c2ff", "lat": 55.91558113520537,  "lng": 21.063499237457055, "name": { "lt": "Koncertų salė",    "en": "Concert Hall" } },
+    { "id": "tiltas",  "icon": "pier",  "color": "#8fdcff", "lat": 55.919891925926315, "lng": 21.0504208000419,   "name": { "lt": "Jūros tiltas",     "en": "The Pier" } },
+    { "id": "vaisiai", "icon": "fruit", "color": "#c5f27a", "lat": 55.91786071810291,  "lng": 21.08047431026809,  "name": { "lt": "Vaisių parduotuvė", "en": "Fruit Shop" } },
+    { "id": "rimi",    "icon": "cart",  "color": "#ffaec0", "lat": 55.92038351974899,  "lng": 21.078187726997715, "name": { "lt": "Rimi",             "en": "Rimi" } },
+    { "id": "lidl",    "icon": "cart",  "color": "#ffe45c", "lat": 55.91984549439181,  "lng": 21.079010669816622, "name": { "lt": "Lidl",             "en": "Lidl" } },
+    { "id": "virtuve", "icon": "pot",   "color": "#9ff0cf", "lat": 55.92454954094277,  "lng": 21.093014479186046, "name": { "lt": "Ruošos virtuvė",   "en": "Prep Kitchen" } }
   ]
 }
