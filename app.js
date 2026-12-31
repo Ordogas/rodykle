@@ -84,7 +84,7 @@ const walk = d => { const m = minutes(d); return d > 20000 ? '' : m < 90 ? t('mi
 const minutes = d => Math.max(1, Math.round(d * 1.25 / 80));  // streets are ~25% longer than a straight line
 
 /* ---------- data: the hosting website supplies this ---------- */
-const data = await (await fetch(params.get('points') || 'points.json')).json();
+const data = await (await fetch(params.get('points') || 'points.json', { cache: 'no-cache' })).json();
 
 /* A private pin (home, say) must never sit in points.json, which everyone can read. Open the site once
    with #pin=LAT,LNG and it is kept in this browser only. #pin=off forgets it. */
